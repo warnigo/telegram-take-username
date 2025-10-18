@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"take_username/config"
+	"take_username/handlers"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/joho/godotenv"
@@ -11,18 +12,32 @@ import (
 
 func main() {
 	if err := godotenv.Load(); err != nil {
-		fmt.Printf("Warning: .env file not found: %v", err)
+		fmt.Printf("Warning: .env file not found: %v\n", err)
 	}
 
-	config, err := config.New()
+	cfg, err := config.New()
 	if err != nil {
-		log.Printf("Config error: %s", err)
+		log.Fatalf("Config error: %s", err)
 	}
 
-	bot, err := tgbotapi.NewBotAPI(config.BotToken)
+	bot, err := tgbotapi.NewBotAPI(cfg.BotToken)
 	if err != nil {
-		log.Panic(err)
+		log.Fatal(err)
 	}
 
-	bot.Debug = true
+	bot.Debug = cfg.Debug
+	log.Printf("Authorized on account %s", bot.Self.UserName)
+
+	u := tgbotapi.NewUpdate(0)
+	u.Timeout = 60
+
+	updates := bot.GetUpdatesChan(u)
+
+	for update := range updates {
+		if update.Message == nil {
+			continue
+		}
+
+		go handlers.HandleMessage(bot, update.Message)
+	}
 }
